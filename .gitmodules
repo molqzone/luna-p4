@@ -1,0 +1,9 @@
+[submodule "libxr"]
+	path = libxr
+	url = https://github.com/Jiu-xiao/libxr
+[submodule "Modules/MLX90640"]
+	path = Modules/MLX90640
+	url = https://github.com/verdancy-org/MLX90640.git
+[submodule "Modules/LD6002"]
+	path = Modules/LD6002
+	url = https://github.com/verdancy-org/LD6002.git

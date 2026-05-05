@@ -1,0 +1,12 @@
+# ESP-IDF generated files
+/build/
+/sdkconfig
+/sdkconfig.old
+
+# VS Code and IDE metadata
+.vscode/
+.idea/
+
+# Python caches
+__pycache__/
+*.pyc

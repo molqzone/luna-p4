@@ -7,3 +7,6 @@
 [submodule "Modules/LD6002"]
 	path = Modules/LD6002
 	url = https://github.com/verdancy-org/LD6002.git
+[submodule "Modules/AS7341"]
+	path = Modules/AS7341
+	url = https://github.com/verdancy-org/AS7341.git

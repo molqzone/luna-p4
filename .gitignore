@@ -3,6 +3,9 @@
 /sdkconfig
 /sdkconfig.old
 
+# Managed components should be managed by sdkconfig
+/managed_components
+
 # VS Code and IDE metadata
 .vscode/
 .idea/

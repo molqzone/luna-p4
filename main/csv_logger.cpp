@@ -41,12 +41,12 @@ CsvLogger::CsvLogger(LibXR::ApplicationManager& app,
                      const SdCardStorage& storage,
                      const Ov5647Camera& camera,
                      const char* file_name,
-                     const char* mlx_stats_topic_name,
+                     const char* mlx_image_topic_name,
                      uint32_t interval_ms)
     : storage_(storage),
       camera_(camera),
       file_name_(file_name),
-      mlx_stats_topic_name_(mlx_stats_topic_name),
+      mlx_image_topic_name_(mlx_image_topic_name),
       interval_ms_(interval_ms)
 {
     app.Register(*this);
@@ -57,21 +57,21 @@ CsvLogger::~CsvLogger()
     CloseLogFile();
 }
 
-bool CsvLogger::ResolveMlxStatsTopic()
+bool CsvLogger::ResolveMlxImageTopic()
 {
-    if (mlx_stats_topic_ != nullptr)
+    if (mlx_image_topic_ != nullptr)
     {
         return true;
     }
 
-    mlx_stats_topic_ = LibXR::Topic::Find(mlx_stats_topic_name_);
-    if (mlx_stats_topic_ != nullptr && !mlx_topic_logged_)
+    mlx_image_topic_ = LibXR::Topic::Find(mlx_image_topic_name_);
+    if (mlx_image_topic_ != nullptr && !mlx_topic_logged_)
     {
-        ESP_LOGI(TAG, "using MLX stats topic: %s", mlx_stats_topic_name_);
+        ESP_LOGI(TAG, "using MLX image topic: %s", mlx_image_topic_name_);
         mlx_topic_logged_ = true;
     }
 
-    return mlx_stats_topic_ != nullptr;
+    return mlx_image_topic_ != nullptr;
 }
 
 bool CsvLogger::WriteHeader()
@@ -81,14 +81,35 @@ bool CsvLogger::WriteHeader()
         return false;
     }
 
-    const int ret = std::fprintf(
-        file_,
-        "timestamp_us,mlx_timestamp_us,mlx_ready,mlx_frame,mlx_ta_c,mlx_tr_c,"
-        "mlx_vdd_v,mlx_min_c,mlx_max_c,mlx_avg_c,mlx_center_c,mlx_min_index,"
-        "mlx_max_index,mlx_bad_pixels,camera_started,camera_failed,camera_frames,"
-        "camera_new_buffers,camera_last_bytes,camera_expected_bytes,camera_sample_hash,"
-        "camera_b0,camera_b1,camera_b2,camera_b3\n");
-    return ret > 0 && std::fflush(file_) == 0;
+    if (std::fprintf(file_, "timestamp_us,mlx_timestamp_us,mlx_valid,mlx_frame") <= 0)
+    {
+        return false;
+    }
+
+    for (size_t i = 0; i < MLX90640::PIXEL_COUNT; ++i)
+    {
+        if (std::fprintf(file_, ",mlx_p%03u", static_cast<unsigned>(i)) <= 0)
+        {
+            return false;
+        }
+    }
+
+    if (std::fprintf(file_,
+                     ",camera_started,camera_failed,camera_frames,camera_new_buffers,"
+                     "camera_last_bytes,camera_expected_bytes,camera_sample_hash") <= 0)
+    {
+        return false;
+    }
+
+    for (size_t i = 0; i < Ov5647Camera::Snapshot::SAMPLE_COUNT; ++i)
+    {
+        if (std::fprintf(file_, ",camera_s%02u", static_cast<unsigned>(i)) <= 0)
+        {
+            return false;
+        }
+    }
+
+    return std::fprintf(file_, "\n") > 0 && std::fflush(file_) == 0;
 }
 
 bool CsvLogger::OpenLogFile()
@@ -170,16 +191,18 @@ void CsvLogger::OnMonitor()
         return;
     }
 
-    MLX90640::ThermalStats mlx = {};
+    MLX90640::ThermalImage mlx_image = {};
     uint64_t mlx_timestamp_us = 0;
-    if (ResolveMlxStatsTopic())
+    bool mlx_valid = false;
+    if (ResolveMlxImageTopic())
     {
-        LibXR::Topic topic(mlx_stats_topic_);
+        LibXR::Topic topic(mlx_image_topic_);
         LibXR::MicrosecondTimestamp mlx_timestamp;
-        const auto ec = topic.DumpData(mlx, mlx_timestamp);
+        const auto ec = topic.DumpData(mlx_image, mlx_timestamp);
         if (ec == LibXR::ErrorCode::OK)
         {
             mlx_timestamp_us = TimestampToUs(mlx_timestamp);
+            mlx_valid = true;
         }
     }
 
@@ -189,38 +212,44 @@ void CsvLogger::OnMonitor()
         (camera.last_frame_size < camera.expected_frame_size) ? camera.last_frame_size
                                                               : camera.expected_frame_size;
 
-    const int ret = std::fprintf(
-        file_,
-        "%" PRIu64 ",%" PRIu64 ",%u,%" PRIu32 ",%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,"
-        "%.3f,%u,%u,%u,%u,%u,%" PRIu32 ",%" PRIu32 ",%u,%u,0x%08" PRIX32
-        ",0x%02X,0x%02X,0x%02X,0x%02X\n",
-        timestamp_us,
-        mlx_timestamp_us,
-        mlx.ready ? 1U : 0U,
-        mlx.frame_counter,
-        static_cast<double>(mlx.ambient_temperature),
-        static_cast<double>(mlx.reflected_temperature),
-        static_cast<double>(mlx.supply_voltage),
-        static_cast<double>(mlx.min_temperature),
-        static_cast<double>(mlx.max_temperature),
-        static_cast<double>(mlx.average_temperature),
-        static_cast<double>(mlx.center_temperature),
-        static_cast<unsigned>(mlx.min_index),
-        static_cast<unsigned>(mlx.max_index),
-        static_cast<unsigned>(mlx.bad_pixel_count),
-        camera.started ? 1U : 0U,
-        camera.failed ? 1U : 0U,
-        camera.frame_count,
-        camera.new_buffer_count,
-        static_cast<unsigned>(camera_last_size),
-        static_cast<unsigned>(camera.expected_frame_size),
-        camera.sample_hash,
-        static_cast<unsigned>(camera.first_bytes[0]),
-        static_cast<unsigned>(camera.first_bytes[1]),
-        static_cast<unsigned>(camera.first_bytes[2]),
-        static_cast<unsigned>(camera.first_bytes[3]));
+    bool write_ok =
+        std::fprintf(file_, "%" PRIu64 ",%" PRIu64 ",%u,%" PRIu32, timestamp_us,
+                     mlx_timestamp_us, mlx_valid ? 1U : 0U, mlx_image.frame_counter) > 0;
 
-    if (ret <= 0 || std::fflush(file_) != 0)
+    for (float pixel : mlx_image.image)
+    {
+        if (!write_ok || std::fprintf(file_, ",%.3f", static_cast<double>(pixel)) <= 0)
+        {
+            write_ok = false;
+            break;
+        }
+    }
+
+    write_ok = write_ok &&
+               std::fprintf(file_,
+                            ",%u,%u,%" PRIu32 ",%" PRIu32 ",%u,%u,0x%08" PRIX32,
+                            camera.started ? 1U : 0U,
+                            camera.failed ? 1U : 0U,
+                            camera.frame_count,
+                            camera.new_buffer_count,
+                            static_cast<unsigned>(camera_last_size),
+                            static_cast<unsigned>(camera.expected_frame_size),
+                            camera.sample_hash) > 0;
+
+    for (size_t i = 0; i < Ov5647Camera::Snapshot::SAMPLE_COUNT; ++i)
+    {
+        if (!write_ok ||
+            std::fprintf(file_, ",0x%02X",
+                         static_cast<unsigned>(camera.sample_bytes[i])) <= 0)
+        {
+            write_ok = false;
+            break;
+        }
+    }
+
+    write_ok = write_ok && std::fprintf(file_, "\n") > 0;
+
+    if (!write_ok || std::fflush(file_) != 0)
     {
         ESP_LOGW(TAG, "failed to write CSV row; closing log file");
         CloseLogFile();

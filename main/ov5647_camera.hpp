@@ -17,6 +17,8 @@ class Ov5647Camera final : public LibXR::Application
  public:
     struct Snapshot
     {
+        static constexpr size_t SAMPLE_COUNT = 16;
+
         bool started = false;
         bool failed = false;
         uint32_t frame_count = 0;
@@ -25,6 +27,7 @@ class Ov5647Camera final : public LibXR::Application
         size_t expected_frame_size = 0;
         uint32_t sample_hash = 0;
         uint8_t first_bytes[4] = {};
+        uint8_t sample_bytes[SAMPLE_COUNT] = {};
     };
 
     explicit Ov5647Camera(LibXR::ApplicationManager& app);

@@ -301,6 +301,16 @@ Ov5647Camera::Snapshot Ov5647Camera::GetSnapshot() const
         snapshot.first_bytes[i] = bytes[i];
     }
 
+    const size_t sample_span = std::min(expected_frame_size_, buffer_size_);
+    for (size_t i = 0; i < Snapshot::SAMPLE_COUNT; ++i)
+    {
+        const size_t index =
+            (Snapshot::SAMPLE_COUNT <= 1 || sample_span <= 1)
+                ? 0
+                : (i * (sample_span - 1U)) / (Snapshot::SAMPLE_COUNT - 1U);
+        snapshot.sample_bytes[i] = bytes[index];
+    }
+
     return snapshot;
 }
 

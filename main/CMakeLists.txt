@@ -1,6 +1,6 @@
-idf_component_register(SRCS "main.cpp" "ov5647_camera.cpp"
+idf_component_register(SRCS "main.cpp" "ov5647_camera.cpp" "sd_card_storage.cpp"
                        INCLUDE_DIRS "."
-                       PRIV_REQUIRES esp_driver_cam esp_driver_isp esp_driver_i2c esp_hw_support esp_mm esp_psram espressif__esp_cam_sensor espressif__esp_sccb_intf)
+                       PRIV_REQUIRES esp_driver_cam esp_driver_isp esp_driver_i2c esp_driver_sdmmc esp_hw_support esp_mm esp_psram fatfs sdmmc espressif__esp_cam_sensor espressif__esp_sccb_intf)
 
 target_compile_features(${COMPONENT_LIB} PRIVATE cxx_std_17)
 

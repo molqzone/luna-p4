@@ -8,6 +8,7 @@
 #include "esp_timebase.hpp"
 #include "libxr.hpp"
 #include "ov5647_camera.hpp"
+#include "sd_card_storage.hpp"
 
 #include <cstddef>
 #include <cstdint>
@@ -173,6 +174,8 @@ extern "C" void app_main(void)
     static LibXR::ESP32I2C i2c1(I2C_NUM_1, /*scl*/ kMlxSclPin, /*sda*/ kMlxSdaPin,
                                 kMlxProbeClockHz, true, kMlxI2cTimeoutMs, UINT32_MAX);
     const bool mlx90640_present = ProbeMlx90640(i2c1);
+    static SdCardStorage sd_card;
+    (void)sd_card;
 
     static LibXR::ApplicationManager app_manager;
     static Ov5647Camera ov5647(app_manager);

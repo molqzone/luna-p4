@@ -38,6 +38,8 @@ constexpr gpio_num_t kSccbSda = GPIO_NUM_7;
 constexpr uint32_t kSccbClockHz = 100 * 1000;
 constexpr const char* kTargetFormat = "MIPI_2lane_24Minput_RAW8_800x640_50fps";
 constexpr int kExpectedLaneBitRateMbps = 200;
+constexpr uint32_t kFnv1aOffset = 2166136261U;
+constexpr uint32_t kFnv1aPrime = 16777619U;
 
 bool CheckEsp(esp_err_t err, const char* what)
 {
@@ -266,6 +268,40 @@ int LaneBitRateMbps(const esp_cam_sensor_format_t& format)
     }
 
     return kExpectedLaneBitRateMbps;
+}
+
+Ov5647Camera::Snapshot Ov5647Camera::GetSnapshot() const
+{
+    Snapshot snapshot = {};
+    snapshot.started = started_;
+    snapshot.failed = failed_;
+    snapshot.frame_count = frame_count_;
+    snapshot.new_buffer_count = new_buffer_count_;
+    snapshot.last_frame_size = last_frame_size_;
+    snapshot.expected_frame_size = expected_frame_size_;
+
+    const auto* bytes = static_cast<const uint8_t*>(buffer_);
+    if (bytes == nullptr || expected_frame_size_ == 0)
+    {
+        return snapshot;
+    }
+
+    const size_t sample_size = std::min<size_t>(expected_frame_size_, 256U);
+    uint32_t hash = kFnv1aOffset;
+    for (size_t i = 0; i < sample_size; ++i)
+    {
+        hash ^= bytes[i];
+        hash *= kFnv1aPrime;
+    }
+    snapshot.sample_hash = hash;
+
+    const size_t first_size = std::min<size_t>(expected_frame_size_, sizeof(snapshot.first_bytes));
+    for (size_t i = 0; i < first_size; ++i)
+    {
+        snapshot.first_bytes[i] = bytes[i];
+    }
+
+    return snapshot;
 }
 
 bool Ov5647Camera::InitCsi(const esp_cam_sensor_format_t& format)

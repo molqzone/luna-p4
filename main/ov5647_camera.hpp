@@ -15,6 +15,18 @@
 class Ov5647Camera final : public LibXR::Application
 {
  public:
+    struct Snapshot
+    {
+        bool started = false;
+        bool failed = false;
+        uint32_t frame_count = 0;
+        uint32_t new_buffer_count = 0;
+        size_t last_frame_size = 0;
+        size_t expected_frame_size = 0;
+        uint32_t sample_hash = 0;
+        uint8_t first_bytes[4] = {};
+    };
+
     explicit Ov5647Camera(LibXR::ApplicationManager& app);
     ~Ov5647Camera() override;
 
@@ -22,6 +34,7 @@ class Ov5647Camera final : public LibXR::Application
     Ov5647Camera& operator=(const Ov5647Camera&) = delete;
 
     void OnMonitor() override;
+    [[nodiscard]] Snapshot GetSnapshot() const;
 
  private:
     void Start();

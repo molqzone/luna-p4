@@ -4,6 +4,7 @@
 #include "freertos/task.h"
 
 #include "MLX90640.hpp"
+#include "csv_logger.hpp"
 #include "esp_i2c.hpp"
 #include "esp_timebase.hpp"
 #include "libxr.hpp"
@@ -214,6 +215,9 @@ extern "C" void app_main(void)
     }
 
     ESP_LOGI(TAG, "OV5647 uses SCCB I2C0 SCL=GPIO8 SDA=GPIO7");
+
+    static CsvLogger csv_logger(app_manager, sd_card, ov5647);
+    (void)csv_logger;
 
     while (true)
     {
